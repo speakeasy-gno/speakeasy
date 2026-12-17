@@ -31,8 +31,7 @@ hackathon deployment, with a status page realm built with [Bob](https://gno.land
 deployment has deposit limits: 10 GNOT per address and 1,000 GNOT in
 total. Vault: [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0](https://gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0),
 status page: [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/status](https://gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/status)
-(deployed 2026-12-17; the status page opens once the mainnet package
-approver enables it), relayer: https://relay.usespeakeasy.app/mainnet. Details:
+(deployed 2026-12-17, both live), relayer: https://relay.usespeakeasy.app/mainnet. Details:
 [docs/deploy-mainnet.md](docs/deploy-mainnet.md).
 
 <p>
