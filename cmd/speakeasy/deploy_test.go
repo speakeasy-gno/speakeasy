@@ -232,6 +232,51 @@ func TestSetAbout(t *testing.T) {
 	}
 }
 
+func TestSetLimits(t *testing.T) {
+	files, err := realmFiles("../../realm/r/speakeasy/vault", "gno.land/r/test/vault", 1_000_000, 0, "", nil, protocolCfg{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setLimits(files, 10_000_000, 1_000_000_000, `Unaudited "beta": $1 risk`, "gno.land/r/test/speakeasy/status"); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, f := range files {
+		if f.Name != "limits.gno" {
+			continue
+		}
+		found = true
+		for _, want := range []string{
+			"const MaxPerWallet int64 = 10000000",
+			"const MaxTotal int64 = 1000000000",
+			`const Warning = "Unaudited \"beta\": $1 risk"`,
+		} {
+			if !strings.Contains(f.Body, want) {
+				t.Errorf("limits.gno lacks %q", want)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("the vault has no limits.gno")
+	}
+	if err := setLimits(files, 0, 0, "", "https://evil.example"); err == nil {
+		t.Fatal("a status page that is not a realm path should be refused")
+	}
+	if err := setLimits(files, 0, 0, "two\nlines", ""); err == nil {
+		t.Fatal("a multi-line warning should be refused")
+	}
+	pool, err := realmFiles("../../realm/r/speakeasy/pool", "gno.land/r/test/pool", 1_000_000, 0, "", nil, protocolCfg{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setLimits(pool, 1, 0, "", ""); err == nil {
+		t.Fatal("the pool has no limits.gno: -max-per-wallet should be refused")
+	}
+	if err := setLimits(pool, 0, 0, "", ""); err != nil {
+		t.Fatalf("no values: nothing to do, got %v", err)
+	}
+}
+
 func TestDevKeys(t *testing.T) {
 	about := &std.MemFile{Name: "about.gno"}
 	dev := &std.MemFile{Name: "vk.gno", Body: "// " + devOrigin + "\n"}
@@ -244,5 +289,48 @@ func TestDevKeys(t *testing.T) {
 	}
 	if devKeys([]*std.MemFile{dev}) {
 		t.Error("the pool has no about.gno: nothing to set")
+	}
+}
+
+func TestSetStatus(t *testing.T) {
+	src, err := os.ReadFile("../../realm/r/speakeasy/status/status.gno")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []*std.MemFile{{Name: "status.gno", Body: string(src)}}
+	if !isStatusPage(files) {
+		t.Fatal("status.gno not recognised")
+	}
+	if err := setStatus(files, "gno.land/r/you/speakeasy/status", "gno.land/r/you/speakeasy/v0", "Hackathon", "Use it at your own risk.", "https://rpc.gno.land", "gnoland-1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"\tvault \"gno.land/r/you/speakeasy/v0\"\n",
+		"const VaultPath = \"gno.land/r/you/speakeasy/v0\"\n",
+		"const SelfPath = \"gno.land/r/you/speakeasy/status\"\n",
+		"const NoticeTitle = \"Hackathon\"\n",
+		"const Notice = \"Use it at your own risk.\"\n",
+		"const RPC = \"https://rpc.gno.land\"\n",
+		"const ChainID = \"gnoland-1\"\n",
+	} {
+		if !strings.Contains(files[0].Body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(files[0].Body, "gno.land/r/speakeasy/vault") {
+		t.Error("old vault path left behind")
+	}
+	keep := []*std.MemFile{{Name: "status.gno", Body: string(src)}}
+	if err := setStatus(keep, "gno.land/r/x/status", "gno.land/r/x/v0", "", "", "http://127.0.0.1:26657", "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(keep[0].Body, "const NoticeTitle = \"Not audited\"") {
+		t.Error("empty title should keep the default")
+	}
+	if err := setStatus(files, "gno.land/r/x/status", "not a path", "", "", "", ""); err == nil {
+		t.Error("bad vault path accepted")
+	}
+	if err := setStatus(files, "gno.land/r/x/status", "gno.land/r/x/v0", "", "two\nlines", "", ""); err == nil {
+		t.Error("multi-line notice accepted")
 	}
 }

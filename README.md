@@ -16,7 +16,8 @@ Recovery Key to keep safe, the way Railgun and Privacy Pools wallets work.
 > ceremony on testnet, and the code has had internal reviews, not an
 > outside audit. Proofs use the BN254 curve, which the Ethereum Foundation
 > now advises treating as insecure ([why we still build on it](#bn254-and-the-post-quantum-path)).
-> Use testnet funds only.
+> Use testnet funds only, except on the capped mainnet hackathon
+> deployment below, at your own risk.
 
 **Live on onyx:** the app is at https://usespeakeasy.app, the vault realm
 is [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0](https://onyx.testnets.gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0)
@@ -24,6 +25,12 @@ and the relayer is at https://relay.usespeakeasy.app. The checksums of
 the live build are on the [latest release](https://github.com/speakeasy-gno/speakeasy/releases/latest)
 ([how to check it](#checking-the-hosted-app)), and the proving keys are on
 the [ceremony release](https://github.com/speakeasy-gno/speakeasy/releases/tag/ceremony-2026-12-02).
+
+**Mainnet (Gnome Tavern):** the same vault code also goes on gnoland-1 as a
+hackathon deployment, with a status page realm built with Bob. Only that
+deployment has deposit limits: 10 GNOT per address and 1,000 GNOT in
+total. Realm links: pending, added once deployed. Details:
+[docs/deploy-mainnet.md](docs/deploy-mainnet.md).
 
 <p>
 <img src="docs/screenshots/withdraw-review.png" width="49%" alt="Reviewing a withdrawal sent by a relayer, with privacy warnings">
@@ -134,7 +141,8 @@ SPEAKEASY_MNEMONIC="relayer key" speakeasy relay -listen :8545 -vault gno.land/r
 ## Run it locally
 
 Needs Go 1.25+, Node 20+ (browser tests only), and `gnodev` and `gnokey`
-built from gno v1.8.1, the version onyx and mainnet run. Everything runs on
+built from gno v1.8.1 or v1.9.0 (mainnet runs v1.9.0; the realms pass on
+both). Everything runs on
 a throwaway chain. On macOS build with `CGO_ENABLED=0`.
 
 ```sh
@@ -250,6 +258,11 @@ treasury, no association set provider, and keys from a multi party setup
 ceremony held on testnet (still not for real funds: no audit yet). The
 realm's own page on gnoweb shows the same "This deployment" summary, written into the realm at deploy so it
 cannot drift from the code.
+
+The mainnet hackathon deployment is described in
+[docs/deploy-mainnet.md](docs/deploy-mainnet.md): the same code and keys,
+plus deposit limits, a warning and a status page, all set at deploy and
+found only on that deployment.
 
 ## Who sees your IP address, and how to avoid it
 

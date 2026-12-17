@@ -62,6 +62,32 @@ top-level `Approve(cur, spender, amount)` (foo20 does), since deposits
 approve the pool or vault and then deposit, in one transaction. Run its
 relayer with a fee in the token (`-fee`, `-vault-fee`) or `-token-rate`.
 
+**Deposit limits, warning and status page link (vault only).**
+`-max-per-wallet 10 -max-total 1000` cap what one address may deposit over
+all its deposits, and what the vault may hold for notes at once, in GNOT
+(or the token). `-warning '<one line>'` puts a warning at the top of the
+vault's page, and `-status-page gno.land/r/<you>/speakeasy/status` links it
+to a status page. All are off by default and fixed at deploy; the limits
+only refuse deposits, never withdrawals or private sends. The onyx vault
+uses none of them; the mainnet hackathon vault
+([deploy-mainnet.md](deploy-mainnet.md)) is the only deployment with them.
+
+**Status page.** `realm/r/speakeasy/status` is a read-only page for a
+vault, built with Bob. Deploy it after its vault:
+
+```sh
+speakeasy deploy -pool gno.land/r/<you>/speakeasy/status -src realm/r/speakeasy/status \
+  -vault gno.land/r/<you>/speakeasy/v0 -remote https://rpc.gno.land:443 -chainid gnoland-1 \
+  -notice-title '<title>' -notice '<one line>' -key <name> -home ~/.gnokey
+```
+
+`-vault` sets the vault it imports and shows; `-remote` and `-chainid` also
+become the settings in its "How to use this vault" box.
+
+**Signing elsewhere.** `-out <dir>` writes the finished package files and
+their SHA-256 instead of sending them, for a deploy signed from another
+wallet (for example Adena).
+
 The realms are immutable: there is no admin key and no upgrade path. A fix
 means deploying a new pool and asking users to withdraw from the old one,
 which always stays withdrawable.

@@ -237,6 +237,7 @@ func transact(cur realm, proof, proofRoot, assocRoot, nullifier0, nullifier1, ou
 	// Deposits carry a fresh, never-used label; nothing else carries one.
 	if extAmount > 0 {
 		checkDepositOpen()
+		checkLimits(depositedFrom(cur.Previous().Address()), accounted, extAmount)
 		if isZero(depositNonce) {
 			panic("a deposit needs a nonce")
 		}
@@ -320,6 +321,7 @@ func transact(cur realm, proof, proofRoot, assocRoot, nullifier0, nullifier1, ou
 	}
 	if extAmount > 0 {
 		recordDeposit(depositLabel, cur.Previous().Address(), extAmount)
+		noteDeposit(cur.Previous().Address(), extAmount)
 	}
 	accounted += extAmount - fee
 	txCount++
@@ -557,13 +559,16 @@ func IsFull() bool {
 }
 
 func Render(_ string) string {
-	return "# Speakeasy vault\n\n" +
+	return warningBlock() + "# Speakeasy vault\n\n" +
 		"Private payments in " + AssetSymbol() + ": deposit any amount, pay a speakeasy1 address with sender, recipient and amount hidden, and withdraw to any address.\n\n" +
+		statusLink() +
 		"| | |\n|---|---|\n" +
 		"| Notes in tree | " + strconv.FormatUint(nextIndex, 10) + " |\n" +
 		"| Awaiting insertion | " + strconv.Itoa(len(pending)/32) + " |\n" +
 		"| Transactions | " + strconv.FormatInt(txCount, 10) + " |\n" +
 		"| Held for notes | " + fmtAmount(accounted) + " |\n" +
 		"| Current root | `" + Root() + "` |\n\n" +
-		about()
+		features() +
+		about() +
+		links()
 }

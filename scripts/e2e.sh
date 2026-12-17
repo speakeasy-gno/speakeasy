@@ -363,6 +363,28 @@ SPEAKEASY_MNEMONIC="$USER_MNEMONIC" "$SHIELD" vault insert -pool "$FEEVAULT" >/d
   || { "$SHIELD" vault balance -pool "$FEEVAULT" -wallet "$FV_W"; echo "FAIL: relayer should take gas ($VF) plus 0.25% of 4 GNOT, grossed up ($SHARE)"; exit 1; }
 echo "fees: ok (0.75% to the treasury on pool and vault withdrawals and vault relayer fees, relayer gas + 0.25%, 1% cap enforced at deploy)"
 
+# Deposit limits: a vault capped at 3 GNOT per address and 5 GNOT held,
+# with a page warning. The realm refuses deposits over either limit.
+LIMVAULT=gno.land/r/speakeasytest/limvault
+SPEAKEASY_MNEMONIC="$USER_MNEMONIC" "$SHIELD" deploy -pool "$LIMVAULT" -src realm/r/speakeasy/vault -max-per-wallet 3 -max-total 5 -warning "Test deployment: do not deposit."
+gnokey query vm/qrender -remote "$REMOTE" -data "$LIMVAULT:" 2>/dev/null | grep -q '> \[!WARNING\]$' || { echo "FAIL: the realm page should open with the warning"; exit 1; }
+gnokey query vm/qrender -remote "$REMOTE" -data "$LIMVAULT:" 2>/dev/null | grep -q 'Deposit limits:\*\* 3 GNOT per address, in total; 5 GNOT held by the vault at once' || { echo "FAIL: the realm page should list the limits"; exit 1; }
+LU_W="$WORK/lu.json"; LB_W="$WORK/lb.json"
+"$SHIELD" vault init -pool "$LIMVAULT" -wallet "$LU_W" >/dev/null
+"$SHIELD" vault init -pool "$LIMVAULT" -wallet "$LB_W" >/dev/null
+SPEAKEASY_MNEMONIC="$USER_MNEMONIC" "$SHIELD" vault deposit -pool "$LIMVAULT" -amount 2 -wallet "$LU_W" >/dev/null
+if SPEAKEASY_MNEMONIC="$USER_MNEMONIC" "$SHIELD" vault deposit -pool "$LIMVAULT" -amount 2 -wallet "$LU_W" >"$WORK/lim1.txt" 2>&1; then
+  echo "FAIL: a deposit over the per-address limit went through"; exit 1
+fi
+grep -q "per address" "$WORK/lim1.txt" || { cat "$WORK/lim1.txt"; echo "FAIL: wrong refusal for the per-address limit"; exit 1; }
+SPEAKEASY_MNEMONIC="$RELAYER_B_MNEMONIC" "$SHIELD" vault deposit -pool "$LIMVAULT" -amount 3 -wallet "$LB_W" >/dev/null
+if SPEAKEASY_MNEMONIC="$USER_MNEMONIC" "$SHIELD" vault deposit -pool "$LIMVAULT" -amount 1 -wallet "$LU_W" >"$WORK/lim2.txt" 2>&1; then
+  echo "FAIL: a deposit over the total limit went through"; exit 1
+fi
+grep -q "total limit" "$WORK/lim2.txt" || { cat "$WORK/lim2.txt"; echo "FAIL: wrong refusal for the total limit"; exit 1; }
+[[ "$(gnokey query vm/qeval -remote "$REMOTE" -data "$LIMVAULT.Balance()" 2>/dev/null | sed -n 's/^data: (\([0-9]*\) int64)$/\1/p')" == "5000000" ]] || { echo "FAIL: the capped vault should hold exactly 5 GNOT"; exit 1; }
+echo "limits: ok (3 GNOT per address and 5 GNOT held enforced by the realm, warning shown)"
+
 # GRC20 token notes: a pool and a vault holding the foo20 demo token. The
 # user approves and deposits in one transaction; the relayer is paid in FOO.
 TOKEN=gno.land/r/demo/defi/foo20.FOO

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"github.com/gnolang/gno/gnovm/pkg/gnolang"
 	"github.com/gnolang/gno/tm2/pkg/crypto"
 	"github.com/gnolang/gno/tm2/pkg/std"
+
+	"github.com/speakeasy-gno/speakeasy/internal/chain"
 )
 
 func cmdDeploy(args []string) error {
@@ -29,6 +32,13 @@ func cmdDeploy(args []string) error {
 	treasury := fs.String("treasury", "", "address that receives the protocol fee")
 	keysNote := fs.String("keys-note", "", "vault: where this deployment's proving keys came from, shown on its realm page (default: the ceremony note, or the development keys note when vk.gno came from speakeasy setup)")
 	notice := fs.String("notice", "", "vault: this deployment's status line on its realm page (default: prototype, not audited, not for real funds)")
+	maxWallet := fs.String("max-per-wallet", "0", "vault: the most one address may deposit in total, in GNOT (or the token); 0: no limit")
+	maxTotal := fs.String("max-total", "0", "vault: the most the vault may hold for notes at once, in GNOT (or the token); 0: no limit")
+	warning := fs.String("warning", "", "vault: a warning shown first on its realm page")
+	statusPage := fs.String("status-page", "", "vault: realm path of its status page, linked from its realm page (e.g. gno.land/r/you/speakeasy/status)")
+	vaultFor := fs.String("vault", "", "status page: realm path of the vault it shows (required with -src realm/r/speakeasy/status)")
+	noticeTitle := fs.String("notice-title", "", "status page: title of its warning box (default: Not audited)")
+	out := fs.String("out", "", "write the finished package files to this directory instead of sending them (to deploy from another wallet)")
 	fs.Parse(args)
 	cf.server = true // operator command: no Tor for the server's own traffic
 	if *aspAddr != "" {
@@ -39,9 +49,12 @@ func cmdDeploy(args []string) error {
 	if cf.pool == "" || !strings.HasPrefix(cf.pool, "gno.land/r/") {
 		return errors.New("-pool must be the realm path to deploy, e.g. gno.land/r/yourname/pool")
 	}
-	c, err := cf.dial(true)
-	if err != nil {
-		return err
+	var c *chain.Client
+	var err error
+	if *out == "" || *token != "" {
+		if c, err = cf.dial(*out == ""); err != nil {
+			return err
+		}
 	}
 	// Amounts are in the asset's unit: GNOT (6 decimals), or the token's.
 	decimals, unit := 6, "GNOT"
@@ -75,11 +88,43 @@ func cmdDeploy(args []string) error {
 	if err != nil {
 		return err
 	}
+	if isStatusPage(files) {
+		rpc, _, _ := strings.Cut(cf.rpc, ",")
+		if err := setStatus(files, cf.pool, *vaultFor, *noticeTitle, *notice, rpc, cf.chainID); err != nil {
+			return err
+		}
+		if *out != "" {
+			return writePackage(*out, cf.pool, files)
+		}
+		res, err := c.AddPackage(cf.pool, files)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("deployed status page %s for %s (%d files, tx %s, gas %d)\n", cf.pool, *vaultFor, len(files), res.Hash, res.GasUsed)
+		return nil
+	}
+	if *vaultFor != "" || *noticeTitle != "" {
+		return errors.New("-vault and -notice-title are for the status page (-src realm/r/speakeasy/status)")
+	}
 	if *keysNote == "" && devKeys(files) {
 		*keysNote = devKeysNote
 	}
 	if err := setAbout(files, *keysNote, *notice); err != nil {
 		return err
+	}
+	perWallet, err := parseUnits(*maxWallet, decimals)
+	if err != nil {
+		return fmt.Errorf("-max-per-wallet: %w", err)
+	}
+	total, err := parseUnits(*maxTotal, decimals)
+	if err != nil {
+		return fmt.Errorf("-max-total: %w", err)
+	}
+	if err := setLimits(files, perWallet, total, *warning, *statusPage); err != nil {
+		return err
+	}
+	if *out != "" {
+		return writePackage(*out, cf.pool, files)
 	}
 	res, err := c.AddPackage(cf.pool, files)
 	if err != nil {
@@ -91,6 +136,9 @@ func cmdDeploy(args []string) error {
 	}
 	if pc.bps > 0 {
 		what += fmt.Sprintf(", protocol fee %s%% to %s", *pfee, pc.treasury)
+	}
+	if perWallet > 0 || total > 0 {
+		what += fmt.Sprintf(", deposit limits %s per address and %s in total (0: none)", *maxWallet, *maxTotal)
 	}
 	fmt.Printf("deployed %s %s (%d files, tx %s, gas %d)\n", cf.pool, what, len(files), res.Hash, res.GasUsed)
 	fmt.Println("on chains with an inert code policy (mainnet), the package activates once the approver enables it")
@@ -108,6 +156,17 @@ var (
 	assetKeyLine = regexp.MustCompile(`(?m)^const AssetKey = ".*"$`)
 	pfeeLine     = regexp.MustCompile(`(?m)^const ProtocolFeeBps int64 = [0-9_]+$`)
 	treasuryLine = regexp.MustCompile(`(?m)^const Treasury = ".*"$`)
+	walletLine   = regexp.MustCompile(`(?m)^const MaxPerWallet int64 = [0-9_]+$`)
+	totalLine    = regexp.MustCompile(`(?m)^const MaxTotal int64 = [0-9_]+$`)
+	warningLine  = regexp.MustCompile(`(?m)^const Warning = ".*"$`)
+	statusLine   = regexp.MustCompile(`(?m)^const StatusPage = ".*"$`)
+	vaultImport  = regexp.MustCompile(`(?m)^\tvault "gno\.land/r/[^"]*"$`)
+	vaultPathLn  = regexp.MustCompile(`(?m)^const VaultPath = ".*"$`)
+	selfPathLn   = regexp.MustCompile(`(?m)^const SelfPath = ".*"$`)
+	titleLine    = regexp.MustCompile(`(?m)^const NoticeTitle = ".*"$`)
+	rpcLine      = regexp.MustCompile(`(?m)^const RPC = ".*"$`)
+	chainIDLine  = regexp.MustCompile(`(?m)^const ChainID = ".*"$`)
+	realmPathRe  = regexp.MustCompile(`^gno\.land/r/[a-z0-9_./{}-]+$`)
 	identifier   = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	versionElem  = regexp.MustCompile(`^v(0|[1-9][0-9]*)$`)
 )
@@ -337,4 +396,114 @@ func setAbout(files []*std.MemFile, keys, notice string) error {
 		return nil
 	}
 	return errors.New("-keys-note and -notice are for the vault (it has no about.gno)")
+}
+
+// setLimits writes the vault's deposit limits (base units, 0: none) and its
+// page warning into limits.gno. Realms without it (the pool) are refused
+// only if a value was given.
+func setLimits(files []*std.MemFile, perWallet, total int64, warning, statusPage string) error {
+	if perWallet == 0 && total == 0 && warning == "" && statusPage == "" {
+		return nil
+	}
+	if strings.ContainsAny(warning, "\n\r") {
+		return errors.New("-warning must be one line")
+	}
+	if statusPage != "" && !realmPathRe.MatchString(statusPage) {
+		return errors.New("-status-page must be a realm path, e.g. gno.land/r/you/speakeasy/status")
+	}
+	for _, f := range files {
+		if f.Name != "limits.gno" {
+			continue
+		}
+		b := []byte(f.Body)
+		for _, r := range []struct {
+			re   *regexp.Regexp
+			name string
+			line string
+		}{
+			{walletLine, "MaxPerWallet", fmt.Sprintf("const MaxPerWallet int64 = %d", perWallet)},
+			{totalLine, "MaxTotal", fmt.Sprintf("const MaxTotal int64 = %d", total)},
+			{warningLine, "Warning", fmt.Sprintf("const Warning = %q", warning)},
+			{statusLine, "StatusPage", fmt.Sprintf("const StatusPage = %q", statusPage)},
+		} {
+			if !r.re.Match(b) {
+				return fmt.Errorf("limits.gno: %s line not found", r.name)
+			}
+			b = r.re.ReplaceAllLiteral(b, []byte(r.line))
+		}
+		f.Body = string(b)
+		return nil
+	}
+	return errors.New("-max-per-wallet, -max-total, -warning and -status-page are for the vault (it has no limits.gno)")
+}
+
+// isStatusPage reports whether files are the status page realm.
+func isStatusPage(files []*std.MemFile) bool {
+	for _, f := range files {
+		if f.Name == "status.gno" {
+			return true
+		}
+	}
+	return false
+}
+
+// setStatus points the status page at its vault and writes its own path,
+// its warning, and the node and chain its command-line example uses.
+// Empty title and notice keep the defaults in the source.
+func setStatus(files []*std.MemFile, self, vaultPath, title, notice, rpc, chainID string) error {
+	if !realmPathRe.MatchString(vaultPath) {
+		return errors.New("-vault must be the vault's realm path, e.g. gno.land/r/you/speakeasy/v0")
+	}
+	if strings.ContainsAny(title+notice, "\n\r") {
+		return errors.New("-notice-title and -notice must be one line")
+	}
+	for _, f := range files {
+		if f.Name != "status.gno" {
+			continue
+		}
+		b := []byte(f.Body)
+		for _, r := range []struct {
+			re   *regexp.Regexp
+			name string
+			line string
+		}{
+			{vaultImport, "vault import", fmt.Sprintf("\tvault %q", vaultPath)},
+			{vaultPathLn, "VaultPath", fmt.Sprintf("const VaultPath = %q", vaultPath)},
+			{selfPathLn, "SelfPath", fmt.Sprintf("const SelfPath = %q", self)},
+			{titleLine, "NoticeTitle", fmt.Sprintf("const NoticeTitle = %q", title)},
+			{noticeLine, "Notice", fmt.Sprintf("const Notice = %q", notice)},
+			{rpcLine, "RPC", fmt.Sprintf("const RPC = %q", rpc)},
+			{chainIDLine, "ChainID", fmt.Sprintf("const ChainID = %q", chainID)},
+		} {
+			if !r.re.Match(b) {
+				return fmt.Errorf("status.gno: %s line not found", r.name)
+			}
+			if (r.name == "NoticeTitle" && title == "") || (r.name == "Notice" && notice == "") {
+				continue
+			}
+			b = r.re.ReplaceAllLiteral(b, []byte(r.line))
+		}
+		f.Body = string(b)
+		return nil
+	}
+	return errors.New("no status.gno")
+}
+
+// writePackage writes files to dir (which must be empty or missing), for a
+// deploy signed elsewhere, and prints each file's SHA-256.
+func writePackage(dir, path string, files []*std.MemFile) error {
+	if ents, err := os.ReadDir(dir); err == nil && len(ents) > 0 {
+		return fmt.Errorf("-out %s is not empty", dir)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	fmt.Printf("package %s, %d files, not sent:\n", path, len(files))
+	for _, f := range files {
+		if err := os.WriteFile(filepath.Join(dir, f.Name), []byte(f.Body), 0o644); err != nil {
+			return err
+		}
+		fmt.Printf("  %x  %s\n", sha256.Sum256([]byte(f.Body)), f.Name)
+	}
+	return nil
 }
