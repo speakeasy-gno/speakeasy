@@ -26,10 +26,13 @@ the live build are on the [latest release](https://github.com/speakeasy-gno/spea
 ([how to check it](#checking-the-hosted-app)), and the proving keys are on
 the [ceremony release](https://github.com/speakeasy-gno/speakeasy/releases/tag/ceremony-2026-12-02).
 
-**Mainnet (Gnome Tavern):** the same vault code also goes on gnoland-1 as a
+**Mainnet (Gnome Tavern):** the same vault code also runs on gnoland-1 as a
 hackathon deployment, with a status page realm built with Bob. Only that
 deployment has deposit limits: 10 GNOT per address and 1,000 GNOT in
-total. Realm links: pending, added once deployed. Details:
+total. Vault: [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0](https://gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0),
+status page: [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/status](https://gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/status)
+(deployed 2026-12-17; each page opens once the mainnet package approver
+enables it). Details:
 [docs/deploy-mainnet.md](docs/deploy-mainnet.md).
 
 <p>

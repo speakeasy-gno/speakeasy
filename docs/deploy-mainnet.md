@@ -8,14 +8,20 @@ still lists what that needs.
 
 ## Status
 
-**Pending.** Nothing is deployed on mainnet yet. The realm paths, the
-transaction and the package approval go here once the deploy is done.
+Deployed on 2026-12-17 from `g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml`, the same account that deployed the
+onyx vault. Package approval on mainnet is in progress
+([gpas.gno.land](https://gpas.gno.land/)): the pages open once the
+approver enables each package.
 
-| | |
-|---|---|
-| Vault | `gno.land/r/<deployer address>/speakeasy/v0` (pending) |
-| Status page | `gno.land/r/<deployer address>/speakeasy/status` (pending) |
-| Chain | gnoland-1, gno v1.9.0 |
+| | Vault | Status page |
+|---|---|---|
+| Realm | [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0](https://gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0) | [gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/status](https://gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/status) |
+| Transaction | `cb21dda172f2985da5616046463883553f97ee046f07f8b4c721472ff2531d89`, block 2,353,232 | `9386dcf7604bca142e781d6542604e57a5e394037a3ee1043a052b332b571acf`, block 2,353,235 |
+| Gas used | 89,200,569 | 12,437,675 |
+| Checked | all 12 files identical to the build from this repo | both files identical to the build |
+| Package approval | passed review, enabling | in the review queue |
+
+Chain: gnoland-1, gno v1.9.0.
 
 ## What differs from the onyx vault
 
@@ -74,7 +80,7 @@ your own device, so you use a Speakeasy client:
 
 ```sh
 speakeasy vault deposit -remote https://rpc.gno.land -chainid gnoland-1 \
-  -pool gno.land/r/<deployer address>/speakeasy/v0 -amount 1
+  -pool gno.land/r/g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml/speakeasy/v0 -amount 1
 ```
 
 The web app at https://usespeakeasy.app runs on onyx. It finds its vault
