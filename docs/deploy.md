@@ -73,7 +73,7 @@ uses none of them; the mainnet hackathon vault
 ([deploy-mainnet.md](deploy-mainnet.md)) is the only deployment with them.
 
 **Status page.** `realm/r/speakeasy/status` is a read-only page for a
-vault, built with Bob. Deploy it after its vault:
+vault, built with [Bob](https://gno.land/r/nym-bobkit001/home). Deploy it after its vault:
 
 ```sh
 speakeasy deploy -pool gno.land/r/<you>/speakeasy/status -src realm/r/speakeasy/status \

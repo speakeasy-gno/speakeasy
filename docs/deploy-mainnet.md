@@ -9,9 +9,9 @@ still lists what that needs.
 ## Status
 
 Deployed on 2026-12-17 from `g19m3rt0ahcfe9j75jnjyyk5p2uqfkd55n8vqsml`, the same account that deployed the
-onyx vault. Package approval on mainnet is in progress
-([gpas.gno.land](https://gpas.gno.land/)): the pages open once the
-approver enables each package.
+onyx vault. The vault is live; the status page has passed review and opens
+once the mainnet approver ([gpas.gno.land](https://gpas.gno.land/)) enables
+it. The mainnet relayer runs at https://relay.usespeakeasy.app/mainnet.
 
 | | Vault | Status page |
 |---|---|---|
@@ -19,7 +19,8 @@ approver enables each package.
 | Transaction | `cb21dda172f2985da5616046463883553f97ee046f07f8b4c721472ff2531d89`, block 2,353,232 | `9386dcf7604bca142e781d6542604e57a5e394037a3ee1043a052b332b571acf`, block 2,353,235 |
 | Gas used | 89,200,569 | 12,437,675 |
 | Checked | all 12 files identical to the build from this repo | both files identical to the build |
-| Package approval | passed review, enabling | in the review queue |
+| Package approval | enabled | passed review, enabling |
+| Storage deposit | 34.18 GNOT (341,827 bytes) | |
 
 Chain: gnoland-1, gno v1.9.0.
 
@@ -65,7 +66,7 @@ are capped at 10 GNOT per address and 1,000 GNOT in total."
 ## The status page
 
 A second realm, `realm/r/speakeasy/status`, built with
-[Bob](https://gno.land/r/nym-bobkit001) (`gno.land/p/nym-bobkit001/...`,
+[Bob](https://gno.land/r/nym-bobkit001/home) (`gno.land/p/nym-bobkit001/...`,
 live on mainnet). It reads only what the vault already makes public:
 totals, the latest transactions, charts and the verifying key digests. It
 holds no state and has no sign buttons, because every action needs a proof
@@ -85,9 +86,24 @@ speakeasy vault deposit -remote https://rpc.gno.land -chainid gnoland-1 \
 
 The web app at https://usespeakeasy.app runs on onyx. It finds its vault
 from its configuration (chain, node and vault path), so it can offer this
-vault as a mainnet network without a new realm. Withdrawals to a fresh
-address need a relayer on mainnet; until one runs, withdraw from your own
-funded address.
+vault as a mainnet network without a new realm.
+
+## The mainnet relayer
+
+A relayer for this vault runs at https://relay.usespeakeasy.app/mainnet,
+next to the onyx one. It is an API for the app and the command-line client,
+so the base URL has no page; https://relay.usespeakeasy.app/mainnet/v1/vault/info
+shows its address, fee, vault and chain. Pass it as the relayer URL to send
+privately or withdraw to a fresh address without gas from a linked account.
+
+## Storage deposit
+
+gno.land takes the storage deposit (100 ugnot per stored byte) from the
+deployer when the approver enables a package, not when it is uploaded. What
+counts is the stored package, not the source: the vault's 67,885 bytes of
+code stored as 341,827 bytes, a 34.18 GNOT deposit. If the deployer cannot
+cover it, the enable fails and the package stays "passed" until the account
+is funded and the approver tries again.
 
 ## How it is built
 
